@@ -1091,6 +1091,9 @@ void dt_iop_gui_blend_mask_display(dt_iop_module_t *module, const gboolean show)
 // stand the overlay and the eye down, with nothing for them to show: the
 // module or its mask switched off, or no alpha channel to show the mask in
 void dt_iop_gui_blend_mask_view_off(dt_iop_module_t *module);
+// update the visibility and sensitivity of the mask header's buttons from
+// the mask's and the module's state
+void dt_iop_gui_blend_mask_header_sync(dt_iop_gui_blend_data_t *data);
 // "reset mask": the mask starts over from the default group layout, unless it
 // is locked
 void dt_iop_gui_blend_mask_reset(dt_iop_module_t *module);

@@ -1372,6 +1372,7 @@ static void _gui_off_callback(GtkToggleButton *togglebutton,
   gtk_widget_queue_draw(GTK_WIDGET(togglebutton));
 
   _update_module_active_class(module);
+  if(module->blend_data) dt_iop_gui_blend_mask_header_sync(module->blend_data);
 
   // rebuild the accelerators
   dt_iop_connect_accels_multi(module->so);
