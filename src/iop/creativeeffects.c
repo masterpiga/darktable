@@ -152,6 +152,9 @@ typedef struct dt_iop_creativeeffects_params_t
   float hue_high;       // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.75 $DESCRIPTION: "hue range high"
   float hue_to;         // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.9 $DESCRIPTION: "hue range end"
   float map_smoothing;  // $MIN: 0.0 $MAX: 0.05 $DEFAULT: 0.0047 $DESCRIPTION: "map smoothing"
+  // the masking panel's mask tone curve, applied to the smoothed map
+  float map_brightness; // $MIN: -1.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "map brightness"
+  float map_contrast;   // $MIN: -1.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "map contrast"
 
   // optics
   dt_iop_creativeeffects_kernel_t kernel; // $DEFAULT: DT_CFX_KERNEL_DISC $DESCRIPTION: "blur kernel"
@@ -267,7 +270,7 @@ typedef dt_iop_creativeeffects_params_t dt_iop_creativeeffects_data_t;
 
 typedef struct dt_iop_creativeeffects_global_data_t
 {
-  int kernel_properties, kernel_sobel, kernel_detail, kernel_map, kernel_protect, kernel_any;
+  int kernel_properties, kernel_sobel, kernel_detail, kernel_map, kernel_refine, kernel_any;
   int kernel_display, kernel_excess, kernel_spread, kernel_sharp, kernel_down4, kernel_down1, kernel_main;
 } dt_iop_creativeeffects_global_data_t;
 
@@ -751,6 +754,22 @@ static inline float _polarity(const float match, const gboolean invert)
 static inline float _scale_term(const float match, const float weight)
 {
   return 1.0f - weight + weight * match;
+}
+
+// the mask tone curve of src/develop/blend.c: 0 and 1 stay put, so the
+// brightness lifts or lowers only the partly blurred areas. e = exp(3 contrast)
+static inline float _map_tone(const float v, const float brightness, const float e)
+{
+  float x = 2.0f * v - 1.0f;
+  if(brightness >= 1.0f)
+    x = v > 0.0f ? 1.0f : -1.0f;
+  else if(brightness <= -1.0f)
+    x = v < 1.0f ? -1.0f : 1.0f;
+  else if(brightness > 0.0f)
+    x = fminf((x + brightness) / (1.0f - brightness), 1.0f);
+  else
+    x = fmaxf((x + brightness) / (1.0f + brightness), -1.0f);
+  return CLAMPF(0.5f * x * e / (1.0f + (e - 1.0f) * fabsf(x)) + 0.5f, 0.0f, 1.0f);
 }
 
 static inline void _heat_map(const float v, float *out)
@@ -1290,6 +1309,14 @@ void process(dt_iop_module_t *self,
     }
   }
 
+  if(d->map_brightness != 0.0f || d->map_contrast != 0.0f)
+  {
+    const float tone_b = d->map_brightness;
+    const float tone_e = expf(3.0f * d->map_contrast);
+    DT_OMP_FOR_SIMD()
+    for(size_t k = 0; k < npix; k++) rmap[k] = _map_tone(rmap[k], tone_b, tone_e);
+  }
+
   // content blur ramps up along the same falloff as the position blur, so
   // the zone eases into the blur. protecting after smoothing keeps the map
   // from bleeding into the zone; only the pixels' own radii drop, and blurry
@@ -1760,7 +1787,7 @@ typedef struct _cl_params_t
   float fx, fy, nx, ny, elongation, aspect, sweet, transition, falloff, protect;
   int combine, need_hue, has_detail, display;
   int inv_luma, inv_sat, inv_detail, inv_hue;
-  float base, w_spatial, w_luma, w_sat, w_detail, w_hue;
+  float base, w_spatial, w_luma, w_sat, w_detail, w_hue, tone_b, tone_e;
   float luma_r[4], sat_r[4], detail_r[4], hue_r[4];
   float to_srgb[9];
   float lum[3];
@@ -1907,6 +1934,8 @@ int process_cl(dt_iop_module_t *self,
   P.w_sat = d->sat_weight;
   P.w_detail = d->detail_weight;
   P.w_hue = d->hue_weight;
+  P.tone_b = d->map_brightness;
+  P.tone_e = expf(3.0f * d->map_contrast);
   memcpy(P.luma_r, &d->luma_from, sizeof(P.luma_r));
   memcpy(P.sat_r, &d->sat_from, sizeof(P.sat_r));
   memcpy(P.detail_r, &d->detail_from, sizeof(P.detail_r));
@@ -2111,9 +2140,9 @@ int process_cl(dt_iop_module_t *self,
     err = _gauss_cl(devid, dev_ratlas, dev_ratlas, w, h, geo.sigma_map, 0.0f, 1.0f);
     if(err != CL_SUCCESS) goto cleanup;
   }
-  if(P.protect > 0.0f)
+  if(P.protect > 0.0f || P.tone_b != 0.0f || P.tone_e != 1.0f)
   {
-    err = dt_opencl_enqueue_kernel_2d_args(devid, gd->kernel_protect, w, h, CLARG(dev_ratlas), CLARG(dev_P));
+    err = dt_opencl_enqueue_kernel_2d_args(devid, gd->kernel_refine, w, h, CLARG(dev_ratlas), CLARG(dev_P));
     if(err != CL_SUCCESS) goto cleanup;
   }
 
@@ -2211,7 +2240,7 @@ void init_global(dt_iop_module_so_t *self)
   gd->kernel_sobel = dt_opencl_create_kernel(program, "creativeeffects_sobel");
   gd->kernel_detail = dt_opencl_create_kernel(program, "creativeeffects_detail");
   gd->kernel_map = dt_opencl_create_kernel(program, "creativeeffects_map");
-  gd->kernel_protect = dt_opencl_create_kernel(program, "creativeeffects_protect");
+  gd->kernel_refine = dt_opencl_create_kernel(program, "creativeeffects_refine");
   gd->kernel_any = dt_opencl_create_kernel(program, "creativeeffects_any");
   gd->kernel_display = dt_opencl_create_kernel(program, "creativeeffects_display");
   gd->kernel_excess = dt_opencl_create_kernel(program, "creativeeffects_excess");
@@ -2229,7 +2258,7 @@ void cleanup_global(dt_iop_module_so_t *self)
   dt_opencl_free_kernel(gd->kernel_sobel);
   dt_opencl_free_kernel(gd->kernel_detail);
   dt_opencl_free_kernel(gd->kernel_map);
-  dt_opencl_free_kernel(gd->kernel_protect);
+  dt_opencl_free_kernel(gd->kernel_refine);
   dt_opencl_free_kernel(gd->kernel_any);
   dt_opencl_free_kernel(gd->kernel_display);
   dt_opencl_free_kernel(gd->kernel_excess);
@@ -3053,25 +3082,6 @@ int mouse_leave(dt_iop_module_t *self)
 // gui
 // ---------------------------------------------------------------------------
 
-// a criterion's range only matters once it has a weight, or while its map is
-// displayed: that is where a range is picked before the weight is raised. A
-// range whose picker is on stays, or the picker would go on working unseen
-static void _show_range(GtkWidget *range, GtkWidget *picker, const gboolean wanted)
-{
-  gtk_widget_set_visible(gtk_widget_get_parent(range),
-                         wanted || gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(picker)));
-}
-
-static void _show_ranges(dt_iop_creativeeffects_gui_data_t *g,
-                         const dt_iop_creativeeffects_params_t *p,
-                         const dt_iop_creativeeffects_display_t display)
-{
-  _show_range(g->luma_range, g->luma_picker, p->luma_weight > 0.0f || display == DT_CFX_DISPLAY_LUMA);
-  _show_range(g->sat_range, g->sat_picker, p->sat_weight > 0.0f || display == DT_CFX_DISPLAY_SAT);
-  _show_range(g->detail_range, g->detail_picker, p->detail_weight > 0.0f || display == DT_CFX_DISPLAY_DETAIL);
-  _show_range(g->hue_range, g->hue_picker, p->hue_weight > 0.0f || display == DT_CFX_DISPLAY_HUE);
-}
-
 static void _set_display(dt_iop_module_t *self, const dt_iop_creativeeffects_display_t display)
 {
   dt_iop_creativeeffects_gui_data_t *g = self->gui_data;
@@ -3085,7 +3095,6 @@ static void _set_display(dt_iop_module_t *self, const dt_iop_creativeeffects_dis
   dt_bauhaus_widget_set_quad_active(g->sat_weight, display == DT_CFX_DISPLAY_SAT);
   dt_bauhaus_widget_set_quad_active(g->detail_weight, display == DT_CFX_DISPLAY_DETAIL);
   dt_bauhaus_widget_set_quad_active(g->hue_weight, display == DT_CFX_DISPLAY_HUE);
-  _show_ranges(g, self->params, display);
   if(changed) dt_iop_refresh_center(self);
 }
 
@@ -3268,7 +3277,8 @@ static const char *_tab_names[DT_CFX_TABS] = { N_("focus"), N_("map"), N_("blur"
 static void _mark_tabs(dt_iop_creativeeffects_gui_data_t *g, const dt_iop_creativeeffects_params_t *p)
 {
   const gboolean map = p->base_offset != 0.0f || p->luma_weight > 0.0f || p->sat_weight > 0.0f
-                       || p->detail_weight > 0.0f || p->hue_weight > 0.0f;
+                       || p->detail_weight > 0.0f || p->hue_weight > 0.0f || p->map_brightness != 0.0f
+                       || p->map_contrast != 0.0f;
   // without a blur map there are no blurred areas for the blur and most
   // effects to act on
   const gboolean blurred = p->spatial_weight > 0.0f || p->base_offset > 0.0f || p->luma_weight > 0.0f
@@ -3320,10 +3330,6 @@ void gui_changed(dt_iop_module_t *self, GtkWidget *w, void *previous)
   gtk_widget_set_visible(g->halation_size, p->halation > 0.0f);
   gtk_widget_set_visible(g->glass_size, p->glass > 0.0f);
 
-  dt_iop_gui_enter_critical_section(self);
-  const dt_iop_creativeeffects_display_t display = g->display;
-  dt_iop_gui_leave_critical_section(self);
-  _show_ranges(g, p, display);
   _mark_tabs(g, p);
 
   // the tint strength sliders show their tint color
@@ -3753,6 +3759,18 @@ void gui_init(dt_iop_module_t *self)
   dt_bauhaus_slider_set_factor(g->map_smoothing, 100.0f);
   dt_bauhaus_slider_set_soft_max(g->map_smoothing, 0.02f);
   gtk_widget_set_tooltip_text(g->map_smoothing, _("blur the blur map, so that it follows image content less closely"));
+
+  w = dt_bauhaus_slider_from_params(sect, "map_brightness");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("raise or lower the blur where it is partial, as mask brightness does:\n"
+                                   "the unblurred and fully blurred areas stay as they are"));
+
+  w = dt_bauhaus_slider_from_params(sect, "map_contrast");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("push the partial blur toward none or full, as mask contrast does,\n"
+                                   "or spread it out with negative values"));
 
   // ---- blur ------------------------------------------------------------------
   page = g->pages[DT_CFX_TAB_BLUR]

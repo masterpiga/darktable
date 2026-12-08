@@ -46,7 +46,7 @@ typedef struct cfx_params_t
   // map
   int combine, need_hue, has_detail, display;
   int inv_luma, inv_sat, inv_detail, inv_hue;
-  float base, w_spatial, w_luma, w_sat, w_detail, w_hue;
+  float base, w_spatial, w_luma, w_sat, w_detail, w_hue, tone_b, tone_e;
   float luma_r[4], sat_r[4], detail_r[4], hue_r[4];
   // pixel properties and detail
   float to_srgb[9];
@@ -538,14 +538,37 @@ kernel void creativeeffects_map(global const float *const luma,
   rmap[k] = clamp(r, 0.0f, 1.0f);
 }
 
-kernel void creativeeffects_protect(global float *const rmap, constant const cfx_params_t *const P)
+// _map_tone in creativeeffects.c
+static inline float cfx_map_tone(const float v, const float brightness, const float e)
+{
+  float x = 2.0f * v - 1.0f;
+  if(brightness >= 1.0f)
+    x = v > 0.0f ? 1.0f : -1.0f;
+  else if(brightness <= -1.0f)
+    x = v < 1.0f ? -1.0f : 1.0f;
+  else if(brightness > 0.0f)
+    x = fmin((x + brightness) / (1.0f - brightness), 1.0f);
+  else
+    x = fmax((x + brightness) / (1.0f + brightness), -1.0f);
+  return clamp(0.5f * x * e / (1.0f + (e - 1.0f) * fabs(x)) + 0.5f, 0.0f, 1.0f);
+}
+
+// the map's tone curve, then the protection of the sharp zone
+kernel void creativeeffects_refine(global float *const rmap, constant const cfx_params_t *const P)
 {
   const int x = get_global_id(0);
   const int y = get_global_id(1);
   if(x >= P->w || y >= P->h) return;
-  const float spatial = cfx_spatial(P, x, y);
-  const float gate = P->spatial_invert ? 1.0f - spatial : spatial;
-  rmap[y * P->w + x] *= 1.0f - P->protect * (1.0f - gate);
+  const int k = y * P->w + x;
+  float r = rmap[k];
+  if(P->tone_b != 0.0f || P->tone_e != 1.0f) r = cfx_map_tone(r, P->tone_b, P->tone_e);
+  if(P->protect > 0.0f)
+  {
+    const float spatial = cfx_spatial(P, x, y);
+    const float gate = P->spatial_invert ? 1.0f - spatial : spatial;
+    r *= 1.0f - P->protect * (1.0f - gate);
+  }
+  rmap[k] = r;
 }
 
 // sets the flag where the map has any blur; every write is the same value

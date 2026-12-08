@@ -21,7 +21,7 @@ The module works in linear, scene-referred RGB (`default_colorspace()` returns `
 Groups of fields, in struct order:
 
 - **focus**: shape (sweet spot or slice), center, position weight and its invert, sharp zone size, falloff gamma, transition width, angle, elongation (stretches the spot into an ellipse of the same area), protect
-- **map**: combine mode (additive or multiplicative), base amount, and four content criteria (lightness, detail, saturation, hue), each with a weight, an invert flag and a four-point range `from <= low <= high <= to`, then map smoothing
+- **map**: combine mode (additive or multiplicative), base amount, and four content criteria (lightness, detail, saturation, hue), each with a weight, an invert flag and a four-point range `from <= low <= high <= to`, then map smoothing, map brightness and map contrast
 - **blur**: kernel (disc, linear motion, radial zoom, tangential swirl, edge flow), max radius, motion angle, hue to angle, scatter, glow, disc swirl, bokeh profile, highlight boost, chromatic aberration, vignette
 - **light**: prism ghost (amount, distance, direction) and halation (amount, size)
 - **texture**: glass (amount, size) and grain
@@ -38,7 +38,7 @@ All passes run on `roi_in`, which `modify_roi_in()` pads by `_geometry_t.pad`. `
 1. **pixel properties**: lightness, hue and saturation per pixel, from the pipe's work profile.
 2. **detail**: a Sobel gradient of cube-root lightness, sampled one reference pixel apart on a prefiltered copy, so the measure does not change with zoom. Then gaussian-averaged and mapped to 0..1 on a log scale. The edge flow kernel also builds a structure tensor here and smooths it with `sigma_flow`. The gradient is held in `rmap`, which is free until step 3.
 3. **blur map** `r(x, y)`: the focus shape's distance, shaped by sweet size, transition and falloff, plus the four content criteria. Additive mode sums them with the base amount; multiplicative mode intersects them like a parametric mask. The result is clamped to 0..1.
-4. **smoothing** of the map with `map_smoothing`, then **protection**: the sharp zone's own radii are scaled down, after smoothing, so the content blur cannot bleed into it. Protection fades in over the lower half of the position weight.
+4. **smoothing** of the map with `map_smoothing`, then the **tone curve** of `map_brightness` and `map_contrast` (`_map_tone()`, the mask tone curve of `src/develop/blend.c`, which keeps 0 and 1 in place), then **protection**: the sharp zone's own radii are scaled down, after smoothing, so the content blur cannot bleed into it. Protection fades in over the lower half of the position weight.
 5. **diagnostic displays** replace the output when a map display is on (full pipe only; `g->display` is read under the GUI lock).
 6. **halation**: the light above `HIGHLIGHT_KNEE`, blurred with `sigma_halo`, minus each pixel's own excess, added back through a red filter gain.
 7. **empty map**: if no pixel has `r > 0`, only halation, the vignette and the sharp grade are applied, and the module returns.
@@ -55,7 +55,7 @@ The two noises are laid out in short sides of the full image, so the texture loo
 
 ## OpenCL (`process_cl()`)
 
-The `.cl` file mirrors `process()` pass by pass, with one kernel per pass: `properties`, `sobel`, `detail`, `map`, `protect`, `display`, `excess` and `spread` (halation), `any` (the empty-map test), `sharp` (the empty-map output), `down4` and `down1` (pyramids), and `main` (the gather loop). The four gaussians use `dt_gaussian_blur_cl_buffer`.
+The `.cl` file mirrors `process()` pass by pass, with one kernel per pass: `properties`, `sobel`, `detail`, `map`, `refine` (the tone curve and protection), `display`, `excess` and `spread` (halation), `any` (the empty-map test), `sharp` (the empty-map output), `down4` and `down1` (pyramids), and `main` (the gather loop). The four gaussians use `dt_gaussian_blur_cl_buffer`.
 
 Invariants:
 
@@ -73,7 +73,7 @@ The GUI is a header (focus shape and max radius, with the blur map display on th
 
 - `_mark_tabs()` adds a dot to a tab's label when anything on it changes the image. Keep its conditions in step with what the processing actually reads.
 - `gui_changed()` hides controls that do nothing at their current settings (the angle of a round spot, ghost distance and direction at ghost 0, halation and glass size at amount 0).
-- `_show_ranges()` shows a criterion's range slider only when its weight is above 0, its map display is on, or its picker is active.
+- The range sliders are always shown, whatever their weight: hiding them at weight 0 proved more confusing than helpful.
 - On-canvas: `gui_post_expose()` draws the focus shape. Dragging moves the center, size and transition, or rotates the shape. Scrolling changes the sharp zone size, with shift the transition, with ctrl the falloff.
 - `g->display` and `g->picker_maps` are shared with the pipe and only touched under `dt_iop_gui_enter_critical_section()`.
 
