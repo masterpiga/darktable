@@ -119,6 +119,7 @@ const dt_iop_order_entry_t legacy_order[] = {
   { {27.5f }, "censorize", 0},
   { {27.5f }, "negadoctor", 0},
   { {27.5f }, "blurs", 0},
+  { {27.5f }, "creativeeffects", 0},
   { {27.5f }, "basicadj", 0},
   { {27.5f }, "primaries", 0},
   { {28.0f }, "colorreconstruct", 0},
@@ -229,6 +230,7 @@ const dt_iop_order_entry_t v30_order[] = {
                                      // after scanner input color
                                      // profile
   { {28.5f }, "blurs", 0},           // physically-accurate blurs (motion and lens)
+  { {28.5f }, "creativeeffects", 0},
   { {28.5f }, "primaries", 0},
   { {29.0f }, "nlmeans", 0},         // signal processing (denoising)
                                      //    -> needs a signal as scene-referred as possible (even if it works in Lab)
@@ -352,6 +354,7 @@ const dt_iop_order_entry_t v50_order[] = {
                                      // after scanner input color
                                      // profile
   { {28.5f }, "blurs", 0},           // physically-accurate blurs (motion and lens)
+  { {28.5f }, "creativeeffects", 0},
   { {28.5f }, "primaries", 0},
   { {29.0f }, "nlmeans", 0},         // signal processing (denoising)
                                      //    -> needs a signal as scene-referred as possible (even if it works in Lab)
@@ -474,6 +477,7 @@ const dt_iop_order_entry_t v30_jpg_order[] = {
   { { 28.5f }, "censorize", 0 },
   { { 28.5f }, "negadoctor", 0 },   // Cineon film encoding comes after scanner input color profile
   { { 28.5f }, "blurs", 0 },        // physically-accurate blurs (motion and lens)
+  { { 28.5f }, "creativeeffects", 0 },
   { { 28.5f }, "primaries", 0},
   { { 29.0f }, "nlmeans", 0 },      // signal processing (denoising)
                                     //    -> needs a signal as scene-referred as possible (even if it works in Lab)
@@ -600,6 +604,7 @@ const dt_iop_order_entry_t v50_jpg_order[] = {
   { { 28.5f }, "censorize", 0 },
   { { 28.5f }, "negadoctor", 0 },   // Cineon film encoding comes after scanner input color profile
   { { 28.5f }, "blurs", 0 },        // physically-accurate blurs (motion and lens)
+  { { 28.5f }, "creativeeffects", 0 },
   { { 28.5f }, "primaries", 0},
   { { 29.0f }, "nlmeans", 0 },      // signal processing (denoising)
                                     //    -> needs a signal as scene-referred as possible (even if it works in Lab)
@@ -760,6 +765,7 @@ void dt_ioppr_migrate_legacy_iop_order_list(GList *iop_order_list)
   _insert_before_after(iop_order_list, "enlargecanvas", "overlay", TRUE);
   _insert_before_after(iop_order_list, "colorbalance", "diffuse", TRUE);
   _insert_before_after(iop_order_list, "nlmeans", "blurs", TRUE);
+  _insert_before_after(iop_order_list, "blurs", "creativeeffects", FALSE);
   _insert_before_after(iop_order_list, "filmicrgb", "sigmoid", TRUE);
   _insert_before_after(iop_order_list, "filmicrgb", "agx", TRUE);
   _insert_before_after(iop_order_list, "colisa", "spektrafilm", TRUE);
