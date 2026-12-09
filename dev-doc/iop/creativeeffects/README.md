@@ -109,3 +109,32 @@ Possible follow-ups:
 - tone down the "rainbow halo", "cool dream" and "pastel haze" presets, and raise the radius of "tilt-shift miniature"
 - an integration test in `src/tests/integration`, if the module is ever upstreamed, together with a frozen params version and `legacy_params()`
 - the up-to-8-level GPU differences at 4000 px were not traced; rounding at a near-tie is the likely cause
+
+## Alternative: the blur map from a mask
+
+The focus and map tabs duplicate what the masking panel already does: the range criteria with their tapers, the pickers, and smoothing, brightness and contrast are a parametric mask and its refinements built a second time. Driving the blur map from a mask instead would reuse the mask element tree. The blend mask has to stay independent of it, and the masking system should not change.
+
+Why the map is not just the blend mask: the blend mask is applied after `process()` (`dt_develop_blend_process()`, called after `process()` in `src/develop/pixelpipe_hb.c`) and mixes the output with the input, so 50% is a ghost of the full blur over the sharp image. The map sets the radius per pixel, so 50% is a half-radius blur, blurry neighbors scatter onto sharp pixels, and the sharp subject does not bleed into the background.
+
+Why not a second mask in one instance:
+
+- the element tree is not a standalone widget: the panel finds its group through the module's blend params (`dt_masks_gui_module_mask_group()` in `src/develop/blend_gui.c`), so a module has one tree, and it is the blend mask
+- forms survive only while some module's blend params reference them (`_masks_cleanup_unused()` in `src/develop/masks/masks.c`), so a group referenced only from this module's params would be purged
+
+Retouch and spots keep two groups (`mask_id` and `blend_mask_id`, see `dt_develop_blend_mask_group_id()` in `src/develop/blend.c`), but the panel only ever edits the blend one, so copying that would mean changing the panel.
+
+The route that leaves the masking system alone is two instances:
+
+- an earlier instance, at its no-op defaults, carries the effect mask: its masking panel is the element tree, with shapes, AI objects, parametric channels, raster elements and refinements
+- the working instance reads that mask as its blur map with `dt_dev_get_raster_mask()`, as raster elements in groups do (`src/develop/masks/raster.c`), and its own masking panel stays its blend mask
+
+What it takes:
+
+- a "map source" param naming the source operation and instance, defaulting to the built-in focus and map so that the presets keep working, and a combobox listing the earlier modules
+- registering the module as a user of the source's raster mask, or the source does not publish it. `_reconcile_raster_form_users()` in `src/develop/imageop.c` rebuilds the registrations from blend masks at every commit and would unregister the module; it needs an exception like the one it has for classic raster mode, a few lines
+- extending the mask to the padded input: `dt_dev_get_raster_mask()` returns it at the module's output roi, so the border is edge-extended, slightly wrong where a large blur reaches past the viewport or a tile
+- uploading the map on the OpenCL path
+
+What is lost: the detail criterion, which parametric masks have no channel for (only the details threshold refinement), and the tuned focus shape: falloff gamma, slice, sharp zone protection and the scroll gestures. An ellipse with feathering comes close.
+
+Estimated at 2–3 days. The focus and map tabs could be removed once the mask route proves itself.
