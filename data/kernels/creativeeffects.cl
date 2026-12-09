@@ -35,6 +35,20 @@
 // (contrast, tint, -, -), the tint gain, then the rainbow gains
 #define GRADE_SIZE (3 + RAINBOW_STEPS + 1)
 
+// _backdrop_t in creativeeffects.c: same members, same order
+typedef struct cfx_backdrop_t
+{
+  int on, all, light_on, tv_on, fl_on, fb_rule, sd;
+  float mottle, m_freq, m_rough, c_amount, c_freq;
+  float folds, f_freq, f_warp;
+  float fb_amount, fb_freq, fb_mean, fb_g, fb_dip, fb_slub, fb_wander, fb_thick, fb_irr;
+  float fl_y, fl_a, fl_f, fl_w, fl_cx;
+  float light, surround, lx, ly, l_freq;
+  float mdiff[3], lgain[3], sgain[3];
+  float tv_amount, tv_start, tv_cx, tv_cy, tv_ix, tv_iy, tv_f0, tv_f1, tv_f2;
+  float wv_amount, wv_freq;
+} cfx_backdrop_t;
+
 // _cl_params_t in creativeeffects.c: same members, same order
 typedef struct cfx_params_t
 {
@@ -60,6 +74,7 @@ typedef struct cfx_params_t
   float glass_amp, glass_freq, grain_amp, grain_freq;
   float hal_amount;
   float hal_gain[3];
+  cfx_backdrop_t bd;
 } cfx_params_t;
 
 #define DT_CFX_SHAPE_SLICE 1
@@ -336,6 +351,159 @@ static inline float4 cfx_grade(constant const float4 *const gr,
 static inline float cfx_vignette(const float dx, const float dy, const float S, const float amount)
 {
   return 1.0f - cfx_smoothstep(0.35f, 1.15f, sqrt(dx * dx + dy * dy) / S) * amount;
+}
+
+// _fbm in creativeeffects.c
+static inline float cfx_fbm(float x, float y, const int octaves, const float rough, const uint seed)
+{
+  float sum = 0.0f, amp = 1.0f, norm = 0.0f;
+  for(int o = 0; o < octaves; o++)
+  {
+    sum += amp * cfx_value_noise(x, y, seed + 13u * (uint)o);
+    norm += amp * amp;
+    const float nx = 2.03f * (0.6f * x - 0.8f * y) + 17.1f;
+    y = 2.03f * (0.8f * x + 0.6f * y) + 5.3f;
+    x = nx;
+    amp *= rough;
+  }
+  return sum * (2.3f / sqrt(norm));
+}
+
+// _folds_noise in creativeeffects.c
+static inline float cfx_folds_noise(const float u, const float v, const uint sd)
+{
+  return (cfx_value_noise(u, v, 24u + sd) + 0.35f * cfx_value_noise(2.03f * u + 5.1f, 2.03f * v + 3.7f, 25u + sd))
+         * (2.3f / 1.06f);
+}
+
+// _backdrop_surface in creativeeffects.c
+static inline float2 cfx_backdrop_surface(constant const cfx_backdrop_t *const b, const float X, const float Y,
+                                          float *comp)
+{
+  *comp = 1.0f;
+  const float dy = Y - b->fl_y;
+  if(!b->fl_on || dy <= 0.0f) return (float2)(X, Y);
+  const float s = b->fl_a / (dy + b->fl_a);
+  const float t = cfx_smoothstep(0.0f, b->fl_w, dy);
+  *comp = 1.0f + t * (fmax(s, b->fl_f * s * s / b->fl_a) - 1.0f);
+  return (float2)(X + t * (X - b->fl_cx) * (s - 1.0f), Y + t * (b->fl_y + b->fl_f * (1.0f - s) - Y));
+}
+
+// _weave in creativeeffects.c
+static inline float cfx_weave(const float uu, const float vv, const uint seed_u, const uint seed_v)
+{
+  const float fu = floor(uu);
+  const float fv = floor(vv);
+  const int iu = (int)fu;
+  const int iv = (int)fv;
+  const float su = sin(M_PI_F * (uu - fu));
+  const float sv = sin(M_PI_F * (vv - fv));
+  const float col = 0.875f + 0.125f * cfx_lattice(iu, 0, seed_u);
+  const float row = 0.875f + 0.125f * cfx_lattice(0, iv, seed_v);
+  return ((iu + iv) & 1) ? su * col * (0.75f + 0.25f * sv) : sv * row * (0.75f + 0.25f * su);
+}
+
+// _fabric in creativeeffects.c, with its CFX_WEAVE_* rules
+#define CFX_WEAVE_TWILL 1
+#define CFX_WEAVE_BASKET 2
+#define CFX_WEAVE_NONE 3
+static inline float cfx_fabric(constant const cfx_backdrop_t *const b, float uu, float vv)
+{
+  const uint sd = (uint)b->sd;
+  if(b->fb_rule == CFX_WEAVE_NONE)
+  {
+    const float n = cfx_fbm(0.1f * uu, 0.1f * vv, 4, 0.45f + 0.25f * b->fb_irr, 45u + sd);
+    return 0.5f + 0.3f * tanh(1.5f * n) + 0.5f * exp(-4.0f * n * n);
+  }
+  const float wu = b->fb_wander * cfx_value_noise(0.5f * uu, 0.1f * vv, 47u + sd);
+  const float wv = b->fb_wander * cfx_value_noise(0.1f * uu, 0.5f * vv, 48u + sd);
+  uu += wu;
+  vv += wv;
+  const float fu = floor(uu);
+  const float fv = floor(vv);
+  const int iu = (int)fu;
+  const int iv = (int)fv;
+  const float tu = 1.0f + b->fb_thick * cfx_lattice(iu, 0, 43u + sd)
+                   + b->fb_slub * fmax(cfx_value_noise(13.1f * iu, 0.15f * vv, 49u + sd), 0.0f);
+  const float tv = 1.0f + b->fb_thick * cfx_lattice(0, iv, 44u + sd)
+                   + b->fb_slub * fmax(cfx_value_noise(0.15f * uu, 13.1f * iv, 50u + sd), 0.0f);
+  const float pu = tu * pow(fmax(sin(M_PI_F * (uu - fu)), 0.0f), b->fb_g / tu);
+  const float pv = tv * pow(fmax(sin(M_PI_F * (vv - fv)), 0.0f), b->fb_g / tv);
+  const int warp_up = b->fb_rule == CFX_WEAVE_TWILL ? ((iu - iv) & 3) < 2
+                    : b->fb_rule == CFX_WEAVE_BASKET ? ((iu >> 1) + (iv >> 1)) & 1
+                    : (iu + iv) & 1;
+  return warp_up ? pu * (b->fb_dip + (1.0f - b->fb_dip) * pv) : pv * (b->fb_dip + (1.0f - b->fb_dip) * pu);
+}
+
+// _backdrop in creativeeffects.c
+static inline float4 cfx_backdrop(constant const cfx_backdrop_t *const b, const float X, const float Y,
+                                  const float r01, float4 o)
+{
+  float ev = 0.0f;
+  float g0 = 1.0f, g1 = 1.0f, g2 = 1.0f;
+  const float wgt = b->all ? 1.0f : r01;
+  if(b->on && wgt > 0.0f)
+  {
+    float comp;
+    const float2 uv = cfx_backdrop_surface(b, X, Y, &comp);
+    const float U = uv.x, V = uv.y;
+    float bev = 0.0f;
+    if(b->mottle > 0.0f)
+    {
+      bev += b->mottle * cfx_fbm(U * b->m_freq, V * b->m_freq, 5, b->m_rough, 21u + (uint)b->sd);
+      const float c = b->c_amount * cfx_fbm(U * b->c_freq, V * b->c_freq, 3, 0.5f, 22u + (uint)b->sd);
+      g0 += c * b->mdiff[0];
+      g1 += c * b->mdiff[1];
+      g2 += c * b->mdiff[2];
+    }
+    if(b->folds > 0.0f)
+    {
+      const float fu = U * b->f_freq + 0.6f * cfx_value_noise(U * b->f_warp, V * b->f_warp, 23u + (uint)b->sd);
+      const float fv = V * b->f_freq * 0.2f;
+      const float shade = cfx_folds_noise(fu + 0.15f, fv, (uint)b->sd) - cfx_folds_noise(fu - 0.15f, fv, (uint)b->sd);
+      bev += b->folds * (0.35f * tanh(1.5f * shade) + 0.1f * cfx_folds_noise(fu, fv, (uint)b->sd));
+    }
+    if(b->fb_amount > 0.0f)
+    {
+      const float span = b->fb_rule == CFX_WEAVE_NONE ? 10.0f : 1.0f;
+      const float fade = clamp((span / (b->fb_freq * comp) - 1.5f) / 2.5f, 0.0f, 1.0f);
+      bev += b->fb_amount * fade * (cfx_fabric(b, U * b->fb_freq, V * b->fb_freq) - b->fb_mean);
+    }
+    if(b->light_on)
+    {
+      const float dx = (U - b->lx) * b->l_freq;
+      const float dy = (V - b->ly) * b->l_freq;
+      const float pool = exp(-(dx * dx + dy * dy));
+      bev += b->light * pool - b->surround * (1.0f - pool);
+      g0 += pool * b->lgain[0] + (1.0f - pool) * b->sgain[0];
+      g1 += pool * b->lgain[1] + (1.0f - pool) * b->sgain[1];
+      g2 += pool * b->lgain[2] + (1.0f - pool) * b->sgain[2];
+    }
+    ev += wgt * bev;
+    g0 = 1.0f + wgt * (g0 - 1.0f);
+    g1 = 1.0f + wgt * (g1 - 1.0f);
+    g2 = 1.0f + wgt * (g2 - 1.0f);
+  }
+  if(b->tv_on)
+  {
+    const float ex = (X - b->tv_cx) * b->tv_ix;
+    const float ey = (Y - b->tv_cy) * b->tv_iy;
+    const float dn = sqrt(ex * ex + 0.8f * ey * ey) + 0.18f * cfx_fbm(X * b->tv_f0, Y * b->tv_f0, 3, 0.5f, 30u + (uint)b->sd);
+    const float edge = cfx_smoothstep(b->tv_start, b->tv_start + 0.7f, dn);
+    if(edge > 0.0f)
+    {
+      const float tex = 0.55f * cfx_fbm(X * b->tv_f1, Y * b->tv_f1, 4, 0.5f, 32u + (uint)b->sd)
+                        + 0.35f * cfx_fbm(X * b->tv_f2, Y * b->tv_f2, 5, 0.65f, 31u + (uint)b->sd);
+      ev -= b->tv_amount * edge * (1.3f - 0.9f * tanh(tex));
+    }
+  }
+  if(b->wv_amount > 0.0f)
+    ev += b->wv_amount * (cfx_weave(X * b->wv_freq, Y * b->wv_freq, 41u, 42u) - 0.5f);
+  const float f = exp2(ev);
+  o.x *= f * g0;
+  o.y *= f * g1;
+  o.z *= f * g2;
+  return o;
 }
 
 static inline float cfx_focus_dist(constant const cfx_params_t *const P, const float du, const float dv)
@@ -679,6 +847,7 @@ kernel void creativeeffects_sharp(read_only image2d_t in,
   o.z = (px.z + hal * P->hal_gain[2]) * vig;
   if(P->sharp_active)
     o = cfx_grade(grades + GRADE_SIZE, P, 1.0f, atan2(-(P->ry + yi - P->fy), P->rx + xi - P->fx), o);
+  o = cfx_backdrop(&P->bd, P->rx + xi, P->ry + yi, 0.0f, o);
   o.w = px.w;
   write_imagef(out, (int2)(i, j), o);
 }
@@ -936,6 +1105,7 @@ kernel void creativeeffects_main(write_only image2d_t out,
   const float theta = atan2(dv, du);
   if(P->blur_active) o = cfx_grade(grades, P, r01, theta, o);
   if(P->sharp_active) o = cfx_grade(grades + GRADE_SIZE, P, 1.0f - r01, theta, o);
+  o = cfx_backdrop(&P->bd, P->rx + xi, P->ry + yi, r01, o);
   if(P->grain_amp > 0.0f && r01 > 0.0f)
   {
     const float nz = cfx_value_noise((P->rx + xi) * P->grain_freq, (P->ry + yi) * P->grain_freq, 3u);

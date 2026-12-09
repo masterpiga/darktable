@@ -25,6 +25,7 @@ Groups of fields, in struct order:
 - **blur**: kernel (disc, linear motion, radial zoom, tangential swirl, edge flow), max radius, motion angle, hue to angle, scatter, glow, disc swirl, bokeh profile, highlight boost, chromatic aberration, vignette
 - **light**: prism ghost (amount, distance, direction) and halation (amount, size)
 - **texture**: glass (amount, size) and grain
+- **backdrop**: the area it applies to (whole image or the blurred areas), a variation that reseeds the textures, surface: painted mottle (amount, size, roughness, color), muslin folds (amount, width) and fabric weave (amount, type, thread spacing, irregularity); floor: floor line and floor perspective; light: background light (strength, size, position, gel hue and strength), darken surround (with its own gel), frame: texture vignette (amount, clean center) and print texture (amount, thread spacing)
 - **color**: two grades of seven fields each, `blur_*` then `sharp_*`. `_color_params()` reads either set through one struct, so both sets must keep the same field order
 
 Every length is a fraction of the image's short side, so the preview, a zoomed view and the export agree. Constants inherited from the prototype are in "reference pixels": pixels of the image scaled to a short side of `REF_SHORT_SIDE` (680).
@@ -49,9 +50,15 @@ All passes run on `roi_in`, which `modify_roi_in()` pads by `_geometry_t.pad`. `
    - disc: a golden-angle spiral. Linear, zoom, swirl and flow: a line of samples along the motion direction, the radial or tangential direction, or the traced flow field
    - scatter-as-gather: each neighbor is weighted by its own radius, so blurry highlights spill onto sharp surroundings; glow sets the center pixel's weight
    - chromatic aberration samples red outward and blue inward
-   - then, in order: ghost, halation, vignette, the blur grade (weighted by `r`), the sharp grade (weighted by `1 - r`), and grain last, so no grade sharpens or flattens it
+   - then, in order: ghost, halation, vignette, the blur grade (weighted by `r`), the sharp grade (weighted by `1 - r`), the backdrop (`_backdrop()`), and grain last, so no grade sharpens or flattens it
 
 The two noises are laid out in short sides of the full image, so the texture looks the same at every zoom level and in the export. Grain is a multiplicative density, `exp2(amp * r * noise)` with seed 3, and its contrast falls once grains get smaller than a pixel.
+
+The backdrop is per pixel, so it needs no padding. `_backdrop_init()` turns the params into `_backdrop_t`, with lengths in pixels of the full image at the current scale, once per call for both paths. `_backdrop()` sums exposure in EV from the painted mottle (`_fbm()`, five octaves), the folds (`_folds_noise()`, stretched along y and shaded from the side), the fabric weave (`_fabric()`), the light pool (a gaussian) and the surround, weighted by the area: 1 for the whole image, `r` for the blurred areas. These lie on the backdrop surface: `_backdrop_surface()` maps the pixel to surface coordinates, the identity above the floor line and, below it, a floor seen in perspective from a camera of focal length 2.5 times the short side, with the horizon above the floor line by 2 to 0.2 times the short side as the perspective goes from 0 to 1. The floor shrinks toward the floor line and converges on the middle of the image; a smoothstep over 0.12 of the short side bends the wall into the floor, as a paper sweep does, so the textures show no crease. The light's position goes through the same map, so the pool spills onto the floor foreshortened. The texture vignette and the print texture stay in image coordinates and are added regardless of the area, as a print's texture would be. The gels and the mottle's color drift are gains of unit luminance from `_filter_gain()`. Both weaves fade out when their threads get closer than about 4 pixels (`_weave_fade()`), the fabric by the local compression of the floor, so the print texture shows at 100% and in the export but not in a small preview, and the fabric vanishes near a steep floor line instead of aliasing. It also runs in the empty-map shortcut, with `r = 0`, so a backdrop preset with no blur still works. Seeds 21 to 25 and 30 to 32 are the backdrop's noises, 41 and 42 the print texture's thread thicknesses and 43 to 50 the fabric's; the variation adds `101 * variation` to every seed but the print texture's.
+
+`_fabric()` gives the height of the cloth at a point counted in threads. Each type is a row of `cloth[]` in `_backdrop_init()`: the crossing rule (plain, 2/2 twill, 2x2 basket, or none for crushed velvet, which is ridged `_fbm()` with creases about ten threads apart), an exponent that thins the threads and leaves gaps, how much a float dips where it passes a crossing thread, and its own slubs and wander, to which the irregularity adds. Since the types differ in mean and contrast, `_backdrop_init()` samples 48 x 48 points of the pattern and subtracts the mean and divides by the deviation, so the amount looks alike for every type.
+
+Pixel-wise effects like these are equivalent to blending, so the intended setup is the whole image and an inverted subject mask in the masking panel. That gives an exact edge, where the blur map leaves a light outline around the subject once the surround is darkened.
 
 ## OpenCL (`process_cl()`)
 
@@ -69,9 +76,10 @@ Invariants:
 
 ## GUI
 
-The GUI is a header (focus shape and max radius, with the blur map display on the max radius quad) above a notebook of five tabs: focus, map, blur, effects, color. The last open tab is kept in the conf key `plugins/darkroom/creativeeffects/gui_page`. The color tab holds two collapsible sections, "blurred" and "sharp", which remember their state in `plugins/darkroom/creativeeffects/expand_<prefix>`.
+The GUI is a header (focus shape and max radius, with the blur map display on the max radius quad) above a notebook of six tabs: focus, map, blur, effects, color, backdrop. The last open tab is kept in the conf key `plugins/darkroom/creativeeffects/gui_page`. The color tab holds two collapsible sections, "blurred" and "sharp", which remember their state in `plugins/darkroom/creativeeffects/expand_<prefix>`.
 
 - `_mark_tabs()` adds a dot to a tab's label when anything on it changes the image. Keep its conditions in step with what the processing actually reads.
+- The gel strength sliders show their gel's color, as the tint ones do (`gui_changed()`).
 - `gui_changed()` hides controls that do nothing at their current settings (the angle of a round spot, ghost distance and direction at ghost 0, halation and glass size at amount 0).
 - The range sliders are always shown, whatever their weight: hiding them at weight 0 proved more confusing than helpful.
 - On-canvas: `gui_post_expose()` draws the focus shape. Dragging moves the center, size and transition, or rotates the shape. Scrolling changes the sharp zone size, with shift the transition, with ctrl the falloff.
@@ -79,7 +87,7 @@ The GUI is a header (focus shape and max radius, with the blur map display on th
 
 ## Presets
 
-`init_presets()` adds 31 built-in presets. Each starts from `_preset_base()`, which sets the neutral values every preset shares, and then changes only what makes the look. When adding a field, give it a neutral default in `_preset_base()` so existing presets stay as they were.
+`init_presets()` adds 39 built-in presets in six submenus, named `group|name`: lens, motion, selective blur, color, effects and backdrop. The built-in presets are deleted and added again at every start (`src/common/presets.c`), so renaming one leaves no stale copy. Each starts from `_preset_base()`, which sets the neutral values every preset shares, and then changes only what makes the look. When adding a field, give it a neutral default in `_preset_base()` so existing presets stay as they were. The backdrop presets start from `_backdrop_base()`, which turns off the blur and the lens effects, so the map is empty and only the backdrop shows.
 
 ## Verifying a change
 

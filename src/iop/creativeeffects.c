@@ -99,6 +99,22 @@ typedef enum dt_iop_creativeeffects_kernel_t
   DT_CFX_KERNEL_FLOW = 4,   // $DESCRIPTION: "edge flow"
 } dt_iop_creativeeffects_kernel_t;
 
+typedef enum dt_iop_creativeeffects_area_t
+{
+  DT_CFX_AREA_ALL = 0,     // $DESCRIPTION: "whole image"
+  DT_CFX_AREA_BLURRED = 1, // $DESCRIPTION: "blurred areas"
+} dt_iop_creativeeffects_area_t;
+
+typedef enum dt_iop_creativeeffects_fabric_t
+{
+  DT_CFX_FABRIC_CANVAS = 0, // $DESCRIPTION: "canvas"
+  DT_CFX_FABRIC_LINEN = 1,  // $DESCRIPTION: "linen"
+  DT_CFX_FABRIC_BURLAP = 2, // $DESCRIPTION: "burlap"
+  DT_CFX_FABRIC_TWILL = 3,  // $DESCRIPTION: "twill"
+  DT_CFX_FABRIC_BASKET = 4, // $DESCRIPTION: "basket weave"
+  DT_CFX_FABRIC_VELVET = 5, // $DESCRIPTION: "crushed velvet"
+} dt_iop_creativeeffects_fabric_t;
+
 typedef struct dt_iop_creativeeffects_params_t
 {
   // focus
@@ -183,6 +199,38 @@ typedef struct dt_iop_creativeeffects_params_t
   float glass_size;     // $MIN: 0.001 $MAX: 0.1 $DEFAULT: 0.01 $DESCRIPTION: "glass size"
   float grain;          // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "grain"
 
+  // backdrop: light and texture for a plain studio backdrop. The surface
+  // and the light act on backdrop_area and lie on the backdrop, floor
+  // included; the texture vignette and the print texture cover the whole
+  // frame, as a print's would
+  dt_iop_creativeeffects_area_t backdrop_area; // $DEFAULT: DT_CFX_AREA_ALL $DESCRIPTION: "apply to"
+  int variation;        // $MIN: 0 $MAX: 100 $DEFAULT: 0 $DESCRIPTION: "variation"
+  float mottle;         // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "painted mottle"
+  float mottle_size;    // $MIN: 0.02 $MAX: 1.0 $DEFAULT: 0.35 $DESCRIPTION: "mottle size"
+  float mottle_rough;   // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.5 $DESCRIPTION: "mottle roughness"
+  float mottle_color;   // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.3 $DESCRIPTION: "mottle color"
+  float folds;          // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "muslin folds"
+  float folds_size;     // $MIN: 0.02 $MAX: 0.6 $DEFAULT: 0.2 $DESCRIPTION: "fold width"
+  float fabric;         // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "fabric weave"
+  float fabric_size;    // $MIN: 0.002 $MAX: 0.03 $DEFAULT: 0.006 $DESCRIPTION: "weave size"
+  dt_iop_creativeeffects_fabric_t fabric_type; // $DEFAULT: DT_CFX_FABRIC_CANVAS $DESCRIPTION: "fabric"
+  float fabric_irregular; // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.3 $DESCRIPTION: "irregularity"
+  float floor_y;        // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 1.0 $DESCRIPTION: "floor line"
+  float floor_depth;    // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.5 $DESCRIPTION: "floor perspective"
+  float light;          // $MIN: -2.0 $MAX: 2.0 $DEFAULT: 0.0 $DESCRIPTION: "background light"
+  float light_size;     // $MIN: 0.05 $MAX: 2.0 $DEFAULT: 0.5 $DESCRIPTION: "light size"
+  float light_x;        // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.5 $DESCRIPTION: "light x"
+  float light_y;        // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.4 $DESCRIPTION: "light y"
+  float light_hue;      // $MIN: 0.0 $MAX: 360.0 $DEFAULT: 35.0 $DESCRIPTION: "light gel hue"
+  float light_tint;     // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "light gel"
+  float surround;       // $MIN: 0.0 $MAX: 3.0 $DEFAULT: 0.0 $DESCRIPTION: "darken surround"
+  float surround_hue;   // $MIN: 0.0 $MAX: 360.0 $DEFAULT: 200.0 $DESCRIPTION: "surround gel hue"
+  float surround_tint;  // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "surround gel"
+  float tex_vignette;   // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "texture vignette"
+  float tex_vignette_size; // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.5 $DESCRIPTION: "clean center"
+  float weave;          // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "print texture"
+  float weave_size;     // $MIN: 0.001 $MAX: 0.01 $DEFAULT: 0.0035 $DESCRIPTION: "texture size"
+
   // color in the blurred areas, as strong as the blur, and in the sharp
   // ones, as strong as the sharpness. Both sets keep the same field order,
   // which _color_params relies on
@@ -238,6 +286,7 @@ typedef enum dt_iop_creativeeffects_tab_t
   DT_CFX_TAB_BLUR,
   DT_CFX_TAB_EFFECTS,
   DT_CFX_TAB_COLOR,
+  DT_CFX_TAB_BACKDROP,
   DT_CFX_TABS
 } dt_iop_creativeeffects_tab_t;
 
@@ -247,6 +296,7 @@ typedef struct dt_iop_creativeeffects_gui_data_t
   GtkWidget *pages[DT_CFX_TABS];
   gboolean tab_active[DT_CFX_TABS]; // what the tab labels show
   dt_gui_collapsible_section_t color_section[2]; // blurred, sharp
+  GtkWidget *gel_hue[2], *gel[2];                // light, surround
   GtkWidget *tint_hue[2], *tint[2]; // blurred, sharp
   GtkWidget *max_radius, *ghost_shift, *ghost_angle, *halation_size, *glass_size;
   GtkWidget *shape, *center_x, *center_y, *sweet_size, *transition, *falloff, *slice_angle, *elongation;
@@ -819,6 +869,310 @@ static void _filter_gain(const float hue,
   const float y = lum[0] * gain[0] + lum[1] * gain[1] + lum[2] * gain[2];
   for(int c = 0; c < 3; c++) gain[c] = fmaxf(gain[c], 0.0f) / fmaxf(y, 1e-6f);
   gain[3] = 0.0f;
+}
+
+// fractal value noise of about unit deviation: octaves of doubling
+// frequency, each turned against the last so that the lattice does not show
+static inline float _fbm(float x, float y, const int octaves, const float rough, const uint32_t seed)
+{
+  float sum = 0.0f, amp = 1.0f, norm = 0.0f;
+  for(int o = 0; o < octaves; o++)
+  {
+    sum += amp * _value_noise(x, y, seed + 13u * (uint32_t)o);
+    norm += amp * amp;
+    const float nx = 2.03f * (0.6f * x - 0.8f * y) + 17.1f;
+    y = 2.03f * (0.8f * x + 0.6f * y) + 5.3f;
+    x = nx;
+    amp *= rough;
+  }
+  // a value noise octave deviates by about 0.43
+  return sum * (2.3f / sqrtf(norm));
+}
+
+// hanging fabric: noise stretched along y, two octaves left upright
+static inline float _folds_noise(const float u, const float v, const uint32_t sd)
+{
+  return (_value_noise(u, v, 24u + sd) + 0.35f * _value_noise(2.03f * u + 5.1f, 2.03f * v + 3.7f, 25u + sd))
+         * (2.3f / 1.06f);
+}
+
+// the backdrop settings as the pixel loops read them, lengths in pixels of
+// the full image at this scale. cfx_backdrop_t in creativeeffects.cl has the
+// same members in the same order
+typedef struct _backdrop_t
+{
+  int on, all, light_on, tv_on, fl_on, fb_rule, sd;
+  float mottle, m_freq, m_rough, c_amount, c_freq;
+  float folds, f_freq, f_warp;
+  float fb_amount, fb_freq, fb_mean, fb_g, fb_dip, fb_slub, fb_wander, fb_thick, fb_irr;
+  float fl_y, fl_a, fl_f, fl_w, fl_cx;
+  float light, surround, lx, ly, l_freq;
+  float mdiff[3], lgain[3], sgain[3];
+  float tv_amount, tv_start, tv_cx, tv_cy, tv_ix, tv_iy, tv_f0, tv_f1, tv_f2;
+  float wv_amount, wv_freq;
+} _backdrop_t;
+
+// where pixel X, Y lies on the backdrop: a wall facing the camera that sweeps
+// into a floor below fl_y. The floor is seen in perspective from a camera of
+// focal length fl_f, with the horizon fl_a above the floor line: it shrinks
+// toward the floor line and converges on the middle of the image. comp is
+// how many backdrop units one pixel spans at most, for the textures to fade
+// before they alias
+static inline void _backdrop_surface(const _backdrop_t *b, const float X, const float Y,
+                                     float *U, float *V, float *comp)
+{
+  *U = X;
+  *V = Y;
+  *comp = 1.0f;
+  const float dy = Y - b->fl_y;
+  if(!b->fl_on || dy <= 0.0f) return;
+  const float s = b->fl_a / (dy + b->fl_a);
+  // the sweep: a smooth bend from the wall into the floor, which a straight
+  // corner would show as a crease in the textures
+  const float t = _smoothstep(0.0f, b->fl_w, dy);
+  *U = X + t * (X - b->fl_cx) * (s - 1.0f);
+  *V = Y + t * (b->fl_y + b->fl_f * (1.0f - s) - Y);
+  *comp = 1.0f + t * (fmaxf(s, b->fl_f * s * s / b->fl_a) - 1.0f);
+}
+
+// threads crossing over and under in turn, each of its own thickness: the
+// height of the cloth, 0 to 1, at u, v counted in threads
+static inline float _weave(const float uu, const float vv, const uint32_t seed_u, const uint32_t seed_v)
+{
+  const float fu = floorf(uu);
+  const float fv = floorf(vv);
+  const int iu = (int)fu;
+  const int iv = (int)fv;
+  const float su = sinf(M_PI_F * (uu - fu));
+  const float sv = sinf(M_PI_F * (vv - fv));
+  const float col = 0.875f + 0.125f * _lattice(iu, 0, seed_u);
+  const float row = 0.875f + 0.125f * _lattice(0, iv, seed_v);
+  return ((iu + iv) & 1) ? su * col * (0.75f + 0.25f * sv) : sv * row * (0.75f + 0.25f * su);
+}
+
+// threads finer than a few pixels alias into a moire: weaves fade out below that
+static inline float _weave_fade(const float period)
+{
+  return CLAMPF((period - 1.5f) / 2.5f, 0.0f, 1.0f);
+}
+
+// how the threads cross: fb_rule in _backdrop_t
+#define CFX_WEAVE_PLAIN 0
+#define CFX_WEAVE_TWILL 1
+#define CFX_WEAVE_BASKET 2
+#define CFX_WEAVE_NONE 3
+
+// the height of the backdrop cloth at u, v counted in threads, about 0 to 1
+static inline float _fabric(const _backdrop_t *b, float uu, float vv)
+{
+  const uint32_t sd = (uint32_t)b->sd;
+  if(b->fb_rule == CFX_WEAVE_NONE)
+  {
+    // crushed velvet: no threads to see, but a pile pressed flat in random
+    // directions, which catches the light along the creases
+    const float n = _fbm(0.1f * uu, 0.1f * vv, 4, 0.45f + 0.25f * b->fb_irr, 45u + sd);
+    return 0.5f + 0.3f * tanhf(1.5f * n) + 0.5f * expf(-4.0f * n * n);
+  }
+  // threads wander off a straight line, each its own way
+  const float wu = b->fb_wander * _value_noise(0.5f * uu, 0.1f * vv, 47u + sd);
+  const float wv = b->fb_wander * _value_noise(0.1f * uu, 0.5f * vv, 48u + sd);
+  uu += wu;
+  vv += wv;
+  const float fu = floorf(uu);
+  const float fv = floorf(vv);
+  const int iu = (int)fu;
+  const int iv = (int)fv;
+  // thickness, uneven from thread to thread and, with slubs, along each one
+  const float tu = 1.0f + b->fb_thick * _lattice(iu, 0, 43u + sd)
+                   + b->fb_slub * fmaxf(_value_noise(13.1f * iu, 0.15f * vv, 49u + sd), 0.0f);
+  const float tv = 1.0f + b->fb_thick * _lattice(0, iv, 44u + sd)
+                   + b->fb_slub * fmaxf(_value_noise(0.15f * uu, 13.1f * iv, 50u + sd), 0.0f);
+  // a thicker thread is wider and stands higher; fb_g above 1 thins all of
+  // them, leaving gaps
+  const float pu = tu * powf(fmaxf(sinf(M_PI_F * (uu - fu)), 0.0f), b->fb_g / tu);
+  const float pv = tv * powf(fmaxf(sinf(M_PI_F * (vv - fv)), 0.0f), b->fb_g / tv);
+  const int warp_up = b->fb_rule == CFX_WEAVE_TWILL ? ((iu - iv) & 3) < 2
+                    : b->fb_rule == CFX_WEAVE_BASKET ? ((iu >> 1) + (iv >> 1)) & 1
+                    : (iu + iv) & 1;
+  return warp_up ? pu * (b->fb_dip + (1.0f - b->fb_dip) * pv) : pv * (b->fb_dip + (1.0f - b->fb_dip) * pu);
+}
+
+static void _backdrop_init(const dt_iop_creativeeffects_data_t *d,
+                           const _geometry_t *geo,
+                           const dt_iop_order_iccprofile_info_t *const profile,
+                           const float *const lum,
+                           _backdrop_t *b)
+{
+  memset(b, 0, sizeof(*b));
+  const float S = geo->short_side;
+  b->all = d->backdrop_area == DT_CFX_AREA_ALL;
+
+  b->mottle = 0.8f * d->mottle;
+  b->m_freq = 1.0f / fmaxf(d->mottle_size * S, 1e-3f);
+  b->m_rough = 0.3f + 0.45f * d->mottle_rough;
+  // a warm-cool drift with no luminance of its own: both gains have unit
+  // luminance. It comes with the mottle, or the default would not be a no-op
+  b->c_amount = 0.25f * d->mottle_color * fminf(2.0f * d->mottle, 1.0f);
+  b->c_freq = b->m_freq / 1.4f;
+  dt_aligned_pixel_t warm, cool;
+  _filter_gain(30.0f / 360.0f, profile, lum, warm);
+  _filter_gain(215.0f / 360.0f, profile, lum, cool);
+  for(int c = 0; c < 3; c++) b->mdiff[c] = 0.5f * (warm[c] - cool[c]);
+
+  b->folds = d->folds;
+  b->f_freq = 1.0f / fmaxf(d->folds_size * S, 1e-3f);
+  b->f_warp = b->f_freq / 3.0f;
+
+  b->sd = 101 * d->variation;
+
+  // what makes each cloth: how the threads cross, how thin they are (fb_g),
+  // and how much the irregularity adds to its own slubs and wander
+  static const struct { int rule; float g, dip, slub, wander; } cloth[] = {
+    [DT_CFX_FABRIC_CANVAS] = { CFX_WEAVE_PLAIN, 1.0f, 0.75f, 0.0f, 0.0f },
+    [DT_CFX_FABRIC_LINEN] = { CFX_WEAVE_PLAIN, 1.4f, 0.75f, 1.0f, 0.1f },
+    [DT_CFX_FABRIC_BURLAP] = { CFX_WEAVE_PLAIN, 4.0f, 0.6f, 0.4f, 0.35f },
+    [DT_CFX_FABRIC_TWILL] = { CFX_WEAVE_TWILL, 1.0f, 0.9f, 0.0f, 0.0f },
+    [DT_CFX_FABRIC_BASKET] = { CFX_WEAVE_BASKET, 1.2f, 0.9f, 0.0f, 0.0f },
+    [DT_CFX_FABRIC_VELVET] = { CFX_WEAVE_NONE, 1.0f, 1.0f, 0.0f, 0.0f },
+  };
+  const int type = CLAMP((int)d->fabric_type, 0, (int)(sizeof(cloth) / sizeof(cloth[0])) - 1);
+  const float irr = d->fabric_irregular;
+  b->fb_rule = cloth[type].rule;
+  b->fb_g = cloth[type].g;
+  b->fb_dip = cloth[type].dip;
+  b->fb_slub = cloth[type].slub + 0.6f * irr;
+  b->fb_wander = cloth[type].wander + 0.3f * irr;
+  b->fb_thick = 0.06f + 0.25f * irr;
+  b->fb_irr = irr;
+  b->fb_freq = 1.0f / fmaxf(d->fabric_size * S, 1e-3f);
+  // the cloths differ in their mean and contrast: measured here and taken
+  // out, so the amount looks alike for all of them
+  b->fb_amount = 0.0f;
+  if(d->fabric > 0.0f)
+  {
+    const float step = b->fb_rule == CFX_WEAVE_NONE ? 7.31f : 0.731f;
+    double s1 = 0.0, s2 = 0.0;
+    const int n = 48;
+    for(int j = 0; j < n; j++)
+      for(int i = 0; i < n; i++)
+      {
+        const float h = _fabric(b, step * (i + 0.19f * j) + 0.05f, step * (j - 0.23f * i) + 37.3f);
+        s1 += h;
+        s2 += h * h;
+      }
+    const double mean = s1 / (n * n);
+    const float sdev = sqrtf(fmaxf((float)(s2 / (n * n) - mean * mean), 1e-6f));
+    b->fb_mean = (float)mean;
+    b->fb_amount = 0.15f * d->fabric / sdev;
+  }
+
+  // a lens a little longer than normal; the perspective slider lowers the
+  // camera, which brings the horizon down to the floor line
+  b->fl_on = d->floor_y < 1.0f;
+  b->fl_y = d->floor_y * geo->img_h;
+  b->fl_f = 2.5f * S;
+  b->fl_a = 2.0f * S * powf(0.1f, d->floor_depth);
+  b->fl_w = 0.12f * S;
+  b->fl_cx = 0.5f * geo->img_w;
+
+  // the light lies on the backdrop too: a pool on the wall spills onto the
+  // floor foreshortened
+  b->light_on = d->light != 0.0f || d->surround > 0.0f || d->light_tint > 0.0f || d->surround_tint > 0.0f;
+  b->light = d->light;
+  b->surround = d->surround;
+  float comp;
+  _backdrop_surface(b, d->light_x * geo->img_w, d->light_y * geo->img_h, &b->lx, &b->ly, &comp);
+  b->l_freq = 1.0f / fmaxf(d->light_size * S, 1e-3f);
+  dt_aligned_pixel_t lg, sg;
+  _filter_gain(d->light_hue / 360.0f, profile, lum, lg);
+  _filter_gain(d->surround_hue / 360.0f, profile, lum, sg);
+  for(int c = 0; c < 3; c++)
+  {
+    b->lgain[c] = d->light_tint * (lg[c] - 1.0f);
+    b->sgain[c] = d->surround_tint * (sg[c] - 1.0f);
+  }
+
+  b->on = b->mottle > 0.0f || b->folds > 0.0f || b->fb_amount > 0.0f || b->light_on;
+
+  b->tv_on = d->tex_vignette > 0.0f;
+  b->tv_amount = d->tex_vignette;
+  b->tv_start = 0.15f + 0.85f * d->tex_vignette_size;
+  b->tv_cx = 0.5f * geo->img_w;
+  b->tv_cy = 0.5f * geo->img_h;
+  b->tv_ix = 2.0f / fmaxf(geo->img_w, 1.0f);
+  b->tv_iy = 2.0f / fmaxf(geo->img_h, 1.0f);
+  b->tv_f0 = 1.0f / (0.15f * S);
+  b->tv_f1 = 1.0f / (0.12f * S);
+  b->tv_f2 = 1.0f / (0.03f * S);
+
+  // the print texture shows at 100% and in the export, not in a small preview
+  const float period = d->weave_size * S;
+  b->wv_amount = 0.4f * d->weave * _weave_fade(period);
+  b->wv_freq = 1.0f / fmaxf(period, 1e-3f);
+}
+
+// light and texture for a plain backdrop, at pixel X, Y of the full image,
+// where the blur map is r01
+static inline void _backdrop(const _backdrop_t *b, const float X, const float Y, const float r01, float *o)
+{
+  float ev = 0.0f;
+  dt_aligned_pixel_t gain = { 1.0f, 1.0f, 1.0f, 1.0f };
+  const float wgt = b->all ? 1.0f : r01;
+  if(b->on && wgt > 0.0f)
+  {
+    float U, V, comp;
+    _backdrop_surface(b, X, Y, &U, &V, &comp);
+    float bev = 0.0f;
+    if(b->mottle > 0.0f)
+    {
+      bev += b->mottle * _fbm(U * b->m_freq, V * b->m_freq, 5, b->m_rough, 21u + b->sd);
+      const float c = b->c_amount * _fbm(U * b->c_freq, V * b->c_freq, 3, 0.5f, 22u + b->sd);
+      for(int k = 0; k < 3; k++) gain[k] += c * b->mdiff[k];
+    }
+    if(b->folds > 0.0f)
+    {
+      // folds a few times longer than wide, bending as they hang; lit from
+      // the side, so each has a light face and a shadow face
+      const float fu = U * b->f_freq + 0.6f * _value_noise(U * b->f_warp, V * b->f_warp, 23u + b->sd);
+      const float fv = V * b->f_freq * 0.2f;
+      const float shade = _folds_noise(fu + 0.15f, fv, b->sd) - _folds_noise(fu - 0.15f, fv, b->sd);
+      bev += b->folds * (0.35f * tanhf(1.5f * shade) + 0.1f * _folds_noise(fu, fv, b->sd));
+    }
+    if(b->fb_amount > 0.0f)
+    {
+      // velvet's creases are about ten threads apart
+      const float span = b->fb_rule == CFX_WEAVE_NONE ? 10.0f : 1.0f;
+      const float fade = _weave_fade(span / (b->fb_freq * comp));
+      bev += b->fb_amount * fade * (_fabric(b, U * b->fb_freq, V * b->fb_freq) - b->fb_mean);
+    }
+    if(b->light_on)
+    {
+      const float dx = (U - b->lx) * b->l_freq;
+      const float dy = (V - b->ly) * b->l_freq;
+      const float pool = expf(-(dx * dx + dy * dy));
+      bev += b->light * pool - b->surround * (1.0f - pool);
+      for(int k = 0; k < 3; k++) gain[k] += pool * b->lgain[k] + (1.0f - pool) * b->sgain[k];
+    }
+    ev += wgt * bev;
+    for(int k = 0; k < 3; k++) gain[k] = 1.0f + wgt * (gain[k] - 1.0f);
+  }
+  if(b->tv_on)
+  {
+    const float ex = (X - b->tv_cx) * b->tv_ix;
+    const float ey = (Y - b->tv_cy) * b->tv_iy;
+    const float dn = sqrtf(ex * ex + 0.8f * ey * ey) + 0.18f * _fbm(X * b->tv_f0, Y * b->tv_f0, 3, 0.5f, 30u + b->sd);
+    const float edge = _smoothstep(b->tv_start, b->tv_start + 0.7f, dn);
+    if(edge > 0.0f)
+    {
+      const float tex = 0.55f * _fbm(X * b->tv_f1, Y * b->tv_f1, 4, 0.5f, 32u + b->sd)
+                        + 0.35f * _fbm(X * b->tv_f2, Y * b->tv_f2, 5, 0.65f, 31u + b->sd);
+      ev -= b->tv_amount * edge * (1.3f - 0.9f * tanhf(tex));
+    }
+  }
+  if(b->wv_amount > 0.0f)
+    ev += b->wv_amount * (_weave(X * b->wv_freq, Y * b->wv_freq, 41u, 42u) - 0.5f);
+  const float f = exp2f(ev);
+  for(int k = 0; k < 3; k++) o[k] *= f * gain[k];
 }
 
 // the color params of the blurred areas, or of the sharp ones
@@ -1424,6 +1778,9 @@ void process(dt_iop_module_t *self,
     }
   }
 
+  _backdrop_t bd;
+  _backdrop_init(d, &geo, profile, lum, &bd);
+
   gboolean any_blur = FALSE;
   for(size_t k = 0; k < npix && !any_blur; k++) any_blur = rmap[k] > 0.0f;
   if(!any_blur)
@@ -1443,6 +1800,7 @@ void process(dt_iop_module_t *self,
         for(int c = 0; c < 3; c++) o[c] = (px[c] + hal * hal_gain[c]) * vig;
         if(sharp_grade.active)
           _grade(&sharp_grade, 1.0f, atan2f(-(roi_in->y + j + oy - fy_px), roi_in->x + i + ox - fx_px), o);
+        _backdrop(&bd, roi_in->x + i + ox, roi_in->y + j + oy, 0.0f, o);
         o[3] = px[3];
       }
     goto cleanup;
@@ -1742,6 +2100,7 @@ void process(dt_iop_module_t *self,
       const float theta = atan2f(dv, du);
       if(blur_grade.active) _grade(&blur_grade, r01, theta, o);
       if(sharp_grade.active) _grade(&sharp_grade, 1.0f - r01, theta, o);
+      _backdrop(&bd, roi_in->x + xi, roi_in->y + yi, r01, o);
       // grain last, so that no grade sharpens or flattens it. A factor on all
       // three channels, as film grain is a density: even in every tone, and
       // the hue is left alone
@@ -1799,6 +2158,7 @@ typedef struct _cl_params_t
   float glass_amp, glass_freq, grain_amp, grain_freq;
   float hal_amount;
   float hal_gain[3];
+  _backdrop_t bd;
 } _cl_params_t;
 
 // a grade as the kernels read it, see GRADE_SIZE there
@@ -2019,6 +2379,7 @@ int process_cl(dt_iop_module_t *self,
     _filter_gain(12.0f / 360.0f, profile, lum, hal_gain);
     for(int c = 0; c < 3; c++) P.hal_gain[c] = hal_gain[c];
   }
+  _backdrop_init(d, &geo, profile, lum, &P.bd);
 
   float grades[2][4 * (3 + RAINBOW_STEPS + 1)];
   _grade_pack(&blur_grade, grades[0]);
@@ -2321,6 +2682,35 @@ static void _preset_base(dt_iop_creativeeffects_params_t *p)
   p->glass_size = 0.01f;
   p->blur_tint_hue = 30.0f;
   p->sharp_tint_hue = 30.0f;
+  p->backdrop_area = DT_CFX_AREA_ALL;
+  p->mottle_size = 0.35f;
+  p->mottle_rough = 0.5f;
+  p->mottle_color = 0.3f;
+  p->folds_size = 0.2f;
+  p->fabric_size = 0.006f;
+  p->fabric_type = DT_CFX_FABRIC_CANVAS;
+  p->fabric_irregular = 0.3f;
+  p->variation = 0;
+  p->floor_y = 1.0f;
+  p->floor_depth = 0.5f;
+  p->light_size = 0.5f;
+  p->light_x = 0.5f;
+  p->light_y = 0.4f;
+  p->light_hue = 35.0f;
+  p->surround_hue = 200.0f;
+  p->tex_vignette_size = 0.5f;
+  p->weave_size = 0.0035f;
+}
+
+// a backdrop preset's start: no blur and no lens effects, only the backdrop
+static void _backdrop_base(dt_iop_creativeeffects_params_t *p)
+{
+  _preset_base(p);
+  p->spatial_weight = 0.0f;
+  p->luma_weight = 0.0f;
+  p->max_radius = 0.0f;
+  p->ca = 0.0f;
+  p->vignette = 0.0f;
 }
 
 void init_presets(dt_iop_module_so_t *self)
@@ -2337,7 +2727,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.scatter = 0.95f;
   p.swirl = 0.15f;
   p.transition = 0.3f;
-  dt_gui_presets_add_generic(_("sweet spot bloom"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("lens|sweet spot bloom"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2354,7 +2744,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.swirl = 0.0f;
   p.ca = 0.25f;
   p.transition = 0.3f;
-  dt_gui_presets_add_generic(_("highlight zoom streaks"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("motion|highlight zoom streaks"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2372,7 +2762,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.ca = 0.15f;
   p.vignette = 0.2f;
   p.transition = 0.3f;
-  dt_gui_presets_add_generic(_("edge-preserving swirl"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("motion|edge-preserving swirl"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2391,7 +2781,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.vignette = 0.15f;
   p.protect = 0.0f;
   p.transition = 0.3f;
-  dt_gui_presets_add_generic(_("hue-directed shear"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("motion|hue-directed shear"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2414,7 +2804,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.vignette = 0.1f;
   p.protect = 0.0f;
   p.transition = 0.3f;
-  dt_gui_presets_add_generic(_("selective hue focus"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("selective blur|selective hue focus"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2431,11 +2821,11 @@ void init_presets(dt_iop_module_so_t *self)
   p.vignette = 0.15f;
   p.protect = 0.0f;
   p.transition = 0.3f;
-  dt_gui_presets_add_generic(_("chroma bleed"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("selective blur|chroma bleed"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
   // the lens look the module started from
   _preset_base(&p);
-  dt_gui_presets_add_generic(_("sweet spot"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("lens|sweet spot"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2448,7 +2838,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.swirl = 0.8f;
   p.ca = 0.15f;
   p.vignette = 0.3f;
-  dt_gui_presets_add_generic(_("swirly bokeh"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("lens|swirly bokeh"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2463,7 +2853,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.swirl = 0.0f;
   p.ca = 0.0f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("tilt-shift miniature"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("lens|tilt-shift miniature"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2478,7 +2868,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.swirl = 0.0f;
   p.ca = 0.15f;
   p.vignette = 0.15f;
-  dt_gui_presets_add_generic(_("zoom burst"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("motion|zoom burst"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2494,7 +2884,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.swirl = 0.0f;
   p.ca = 0.0f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("panning streaks"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("motion|panning streaks"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // a haze over the whole image, thickest in the highlights
@@ -2510,7 +2900,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.swirl = 0.0f;
   p.ca = 0.0f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("soft focus glow"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("lens|soft focus glow"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // blur only the busy areas outside the sharp zone
@@ -2528,7 +2918,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.swirl = 0.1f;
   p.ca = 0.1f;
   p.vignette = 0.1f;
-  dt_gui_presets_add_generic(_("calm busy background"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("selective blur|calm busy background"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // swirl the textured areas of one color, wherever they are
@@ -2547,7 +2937,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.scatter = 0.6f;
   p.ca = 0.1f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("color and texture swirl"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("motion|color and texture swirl"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // keep the vivid colors sharp and blur the dull ones
@@ -2562,27 +2952,27 @@ void init_presets(dt_iop_module_so_t *self)
   p.swirl = 0.0f;
   p.ca = 0.0f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("blur muted colors"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("selective blur|blur muted colors"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // the color presets: the sweet spot's blur, with the color following it
   _preset_base(&p);
   p.blur_saturation = -1.0f;
-  dt_gui_presets_add_generic(_("selective color"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("color|selective color"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
   p.blur_exposure = -1.3f;
   p.blur_saturation = -0.3f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("spotlight"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("color|spotlight"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
   p.blur_rainbow = 0.5f;
   p.blur_tint_hue = 0.0f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("rainbow halo"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("color|rainbow halo"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2591,7 +2981,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.blur_contrast = -0.5f;
   p.blur_exposure = 0.3f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("cool dream"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("color|cool dream"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   _preset_base(&p);
@@ -2600,7 +2990,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.blur_contrast = -0.7f;
   p.blur_exposure = 0.6f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("pastel haze"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("color|pastel haze"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // warm the sharp zone instead, as light leaking in around the subject
@@ -2609,7 +2999,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.sharp_tint = 0.5f;
   p.sharp_saturation = 0.3f;
   p.sharp_exposure = 0.3f;
-  dt_gui_presets_add_generic(_("warm light leak"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("color|warm light leak"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // no blur: keep the reds and turn everything else a cold gray
@@ -2629,7 +3019,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.blur_tint_hue = 200.0f;
   p.blur_tint = 0.4f;
   p.blur_contrast = -0.3f;
-  dt_gui_presets_add_generic(_("red accent"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("color|red accent"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // a vivid subject on a gray, darker surround
@@ -2640,7 +3030,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.sharp_exposure = 0.2f;
   p.sharp_contrast = 0.2f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("subject pop"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("color|subject pop"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // complementary tints: a warm subject against a cool surround
@@ -2652,7 +3042,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.sharp_tint = 0.3f;
   p.sharp_saturation = 0.2f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("warm subject, cool surround"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("color|warm subject, cool surround"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // bright rims on the highlights' discs, as some old lenses draw them
@@ -2662,7 +3052,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.ca = 0.1f;
   p.bokeh = 0.8f;
   p.highlights = 0.6f;
-  dt_gui_presets_add_generic(_("soap bubble bokeh"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("lens|soap bubble bokeh"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // strokes along the contours outside a small sharp spot
@@ -2674,7 +3064,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.max_radius = 0.04f;
   p.ca = 0.0f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("painterly"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("motion|painterly"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // a rainbow-edged double of the scene beside the subject
@@ -2686,7 +3076,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.ghost_shift = 0.18f;
   p.ghost_angle = 20.0f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("prism ghost"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("effects|prism ghost"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // no blur: only the red glow film shows around the highlights
@@ -2697,7 +3087,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.ca = 0.0f;
   p.vignette = 0.0f;
   p.halation = 0.7f;
-  dt_gui_presets_add_generic(_("film halation"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("effects|film halation"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // a fine glass texture and grain over a light blur
@@ -2709,7 +3099,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.glass = 0.6f;
   p.glass_size = 0.003f;
   p.grain = 0.35f;
-  dt_gui_presets_add_generic(_("frosted glass"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("effects|frosted glass"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // broad waves and almost no blur
@@ -2719,7 +3109,7 @@ void init_presets(dt_iop_module_so_t *self)
   p.vignette = 0.0f;
   p.glass = 0.8f;
   p.glass_size = 0.05f;
-  dt_gui_presets_add_generic(_("rippled glass"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("effects|rippled glass"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   // an upright sharp ellipse, for a standing figure
@@ -2730,7 +3120,75 @@ void init_presets(dt_iop_module_so_t *self)
   p.transition = 0.3f;
   p.swirl = 0.0f;
   p.vignette = 0.0f;
-  dt_gui_presets_add_generic(_("portrait ellipse"), self->op, self->version(),
+  dt_gui_presets_add_generic(_("lens|portrait ellipse"), self->op, self->version(),
+                             &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
+
+  // backdrops: over the whole image, for a mask in the masking panel to keep
+  // off the subject
+  _backdrop_base(&p);
+  p.mottle = 0.6f;
+  dt_gui_presets_add_generic(_("backdrop|painted backdrop"), self->op, self->version(),
+                             &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
+
+  _backdrop_base(&p);
+  p.mottle = 0.5f;
+  p.light = 0.8f;
+  p.surround = 1.0f;
+  p.light_x = 0.45f;
+  p.light_y = 0.3f;
+  dt_gui_presets_add_generic(_("backdrop|painted and lit"), self->op, self->version(),
+                             &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
+
+  _backdrop_base(&p);
+  p.mottle = 0.35f;
+  p.light = 0.6f;
+  p.surround = 1.0f;
+  p.light_x = 0.45f;
+  p.light_y = 0.3f;
+  p.light_tint = 0.35f;
+  p.surround_tint = 0.45f;
+  dt_gui_presets_add_generic(_("backdrop|complementary gels"), self->op, self->version(),
+                             &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
+
+  _backdrop_base(&p);
+  p.mottle = 0.3f;
+  p.folds = 0.6f;
+  dt_gui_presets_add_generic(_("backdrop|muslin"), self->op, self->version(),
+                             &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
+
+  _backdrop_base(&p);
+  p.mottle = 0.25f;
+  p.fabric = 0.6f;
+  p.fabric_type = DT_CFX_FABRIC_BURLAP;
+  p.fabric_irregular = 0.5f;
+  dt_gui_presets_add_generic(_("backdrop|burlap"), self->op, self->version(),
+                             &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
+
+  _backdrop_base(&p);
+  p.fabric = 0.7f;
+  p.fabric_type = DT_CFX_FABRIC_VELVET;
+  p.light = 0.5f;
+  p.surround = 0.8f;
+  p.light_x = 0.45f;
+  p.light_y = 0.3f;
+  dt_gui_presets_add_generic(_("backdrop|crushed velvet"), self->op, self->version(),
+                             &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
+
+  _backdrop_base(&p);
+  p.tex_vignette = 0.6f;
+  dt_gui_presets_add_generic(_("backdrop|texture vignette"), self->op, self->version(),
+                             &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
+
+  _backdrop_base(&p);
+  p.mottle = 0.45f;
+  p.folds = 0.3f;
+  p.light = 0.7f;
+  p.surround = 0.9f;
+  p.light_x = 0.45f;
+  p.light_y = 0.3f;
+  p.tex_vignette = 0.5f;
+  p.weave = 0.5f;
+  dt_gui_presets_add_generic(_("backdrop|fine art"), self->op, self->version(),
                              &p, sizeof(p), TRUE, DEVELOP_BLEND_CS_RGB_SCENE);
 
   dt_database_release_transaction(darktable.db);
@@ -3270,7 +3728,8 @@ void color_picker_apply(dt_iop_module_t *self, GtkWidget *picker, dt_dev_pixelpi
     _pick_range(self, g->hue_range, DT_CFX_PLANE_HUE);
 }
 
-static const char *_tab_names[DT_CFX_TABS] = { N_("focus"), N_("map"), N_("blur"), N_("effects"), N_("color") };
+static const char *_tab_names[DT_CFX_TABS] = { N_("focus"), N_("map"), N_("blur"), N_("effects"), N_("color"),
+                                               N_("backdrop") };
 
 // mark the tabs whose settings change the image, so that a preset or an old
 // edit shows where it acts without opening every tab
@@ -3299,6 +3758,10 @@ static void _mark_tabs(dt_iop_creativeeffects_gui_data_t *g, const dt_iop_creati
                                || (blurred && (p->ghost > 0.0f || p->glass > 0.0f || p->grain > 0.0f
                                                || p->ca > 0.005f));
   active[DT_CFX_TAB_COLOR] = color;
+  active[DT_CFX_TAB_BACKDROP] = p->mottle > 0.0f || p->folds > 0.0f || p->fabric > 0.0f || p->light != 0.0f
+                                || p->surround > 0.0f
+                                || p->light_tint > 0.0f || p->surround_tint > 0.0f || p->tex_vignette > 0.0f
+                                || p->weave > 0.0f;
 
   for(int t = 0; t < DT_CFX_TABS; t++)
   {
@@ -3331,6 +3794,19 @@ void gui_changed(dt_iop_module_t *self, GtkWidget *w, void *previous)
   gtk_widget_set_visible(g->glass_size, p->glass > 0.0f);
 
   _mark_tabs(g, p);
+
+  // the gel strength sliders show their gel color
+  for(int k = 0; k < 2; k++)
+    if(!w || w == g->gel_hue[k])
+    {
+      const dt_aligned_pixel_t HSV = { (k ? p->surround_hue : p->light_hue) / 360.0f, 0.75f, 1.0f, 0.0f };
+      dt_aligned_pixel_t RGB;
+      dt_HSV_2_RGB(HSV, RGB);
+      dt_bauhaus_slider_clear_stops(g->gel[k]);
+      dt_bauhaus_slider_set_stop(g->gel[k], 0.0f, 0.5f, 0.5f, 0.5f);
+      dt_bauhaus_slider_set_stop(g->gel[k], 1.0f, RGB[0], RGB[1], RGB[2]);
+      gtk_widget_queue_draw(g->gel[k]);
+    }
 
   // the tint strength sliders show their tint color
   for(int k = 0; k < 2; k++)
@@ -3904,6 +4380,168 @@ void gui_init(dt_iop_module_t *self)
                    "with the max blur radius at 0, there is no blur, and the blur map\n"
                    "only decides which areas count as sharp"), FALSE,
                  &g->tint_hue[1], &g->tint[1]);
+
+  // ---- backdrop ----------------------------------------------------------------
+  page = g->pages[DT_CFX_TAB_BACKDROP]
+    = dt_ui_notebook_page(g->notebook, _tab_names[DT_CFX_TAB_BACKDROP], _("light and texture for a plain backdrop"));
+  sect = DT_IOP_SECTION_FOR_PARAMS(self, N_("backdrop"), page);
+
+  w = dt_bauhaus_combobox_from_params(sect, "backdrop_area");
+  gtk_widget_set_tooltip_text(w, _("where the surface textures and the light go.\n"
+                                   "whole image: keep them off the subject with a drawn\n"
+                                   "or object mask in the masking panel, inverted.\n"
+                                   "blurred areas: follow the blur map, with no mask."));
+
+  w = dt_bauhaus_slider_from_params(sect, "variation");
+  gtk_widget_set_tooltip_text(w, _("a different random pattern for the mottle, the folds,\n"
+                                   "the fabric and the texture vignette"));
+
+  dt_gui_box_add(page, dt_ui_section_label_new(C_("section", "surface")));
+
+  w = dt_bauhaus_slider_from_params(sect, "mottle");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("soft, uneven patches of light and dark, as on a hand-painted backdrop"));
+
+  w = dt_bauhaus_slider_from_params(sect, "mottle_size");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("the size of the largest patches, relative to the short side of the image"));
+
+  w = dt_bauhaus_slider_from_params(sect, "mottle_rough");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("how much smaller, finer patches break up the large ones"));
+
+  w = dt_bauhaus_slider_from_params(sect, "mottle_color");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("let the patches drift between warm and cool"));
+
+  w = dt_bauhaus_slider_from_params(sect, "folds");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("soft vertical folds, as a hanging muslin backdrop has"));
+
+  w = dt_bauhaus_slider_from_params(sect, "folds_size");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("how wide the folds are, relative to the short side of the image"));
+
+  w = dt_bauhaus_slider_from_params(sect, "fabric");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("the weave of the backdrop cloth, as burlap or canvas has.\n"
+                                   "unlike the print texture, it stays on the backdrop.\n"
+                                   "it fades out where the threads get too fine to show"));
+
+  w = dt_bauhaus_combobox_from_params(sect, "fabric_type");
+  gtk_widget_set_tooltip_text(w, _("canvas: an even plain weave.\n"
+                                   "linen: finer threads with slubs, thick spots along them.\n"
+                                   "burlap: coarse, wandering threads with gaps between them.\n"
+                                   "twill: diagonal ribs, as in denim.\n"
+                                   "basket weave: threads crossing in pairs.\n"
+                                   "crushed velvet: no threads, but a pile pressed in all directions"));
+
+  w = dt_bauhaus_slider_from_params(sect, "fabric_size");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_digits(w, 2);
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("the spacing of the threads, relative to the short side of the image.\n"
+                                   "crushed velvet's creases are about ten times as far apart"));
+
+  w = dt_bauhaus_slider_from_params(sect, "fabric_irregular");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("how uneven the threads are: thickness, slubs and wandering.\n"
+                                   "for crushed velvet, how finely the creases break up"));
+
+  dt_gui_box_add(page, dt_ui_section_label_new(C_("section", "floor")));
+
+  w = dt_bauhaus_slider_from_params(sect, "floor_y");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("where the backdrop sweeps from the wall into the floor, from the top of the image.\n"
+                                   "below it, the textures and the light lie on the floor in perspective.\n"
+                                   "at 100%, there is no floor"));
+
+  w = dt_bauhaus_slider_from_params(sect, "floor_depth");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("how low the camera is: more perspective squeezes the floor\n"
+                                   "near the floor line and makes it recede faster"));
+
+  dt_gui_box_add(page, dt_ui_section_label_new(C_("section", "light")));
+
+  w = dt_bauhaus_slider_from_params(sect, "light");
+  dt_bauhaus_slider_set_format(w, _(" EV"));
+  gtk_widget_set_tooltip_text(w, _("a soft pool of light on the backdrop, as a background light makes"));
+
+  w = dt_bauhaus_slider_from_params(sect, "light_size");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("the radius of the pool of light, relative to the short side of the image"));
+
+  w = dt_bauhaus_slider_from_params(sect, "light_x");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("horizontal position of the light"));
+
+  w = dt_bauhaus_slider_from_params(sect, "light_y");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("vertical position of the light"));
+
+  w = dt_bauhaus_slider_from_params(sect, "surround");
+  dt_bauhaus_slider_set_format(w, _(" EV"));
+  gtk_widget_set_tooltip_text(w, _("darken the backdrop away from the light"));
+
+  for(int k = 0; k < 2; k++)
+  {
+    g->gel_hue[k] = dt_bauhaus_slider_from_params(sect, k ? "surround_hue" : "light_hue");
+    dt_bauhaus_slider_set_format(g->gel_hue[k], "°");
+    for(int i = 0; i <= 12; i++)
+    {
+      const float pos = i / 12.0f;
+      const dt_aligned_pixel_t HSV = { pos, 0.75f, 0.9f, 0.0f };
+      dt_aligned_pixel_t RGB;
+      dt_HSV_2_RGB(HSV, RGB);
+      dt_bauhaus_slider_set_stop(g->gel_hue[k], pos, RGB[0], RGB[1], RGB[2]);
+    }
+    gtk_widget_set_tooltip_text(g->gel_hue[k], k ? _("the color of the gel away from the light")
+                                                 : _("the color of the gel on the light"));
+    g->gel[k] = dt_bauhaus_slider_from_params(sect, k ? "surround_tint" : "light_tint");
+    dt_bauhaus_slider_set_format(g->gel[k], "%");
+    dt_bauhaus_slider_set_factor(g->gel[k], 100.0f);
+    gtk_widget_set_tooltip_text(g->gel[k], k ? _("color the backdrop away from the light.\n"
+                                                 "a color opposite the subject's makes it stand out")
+                                             : _("color the pool of light"));
+  }
+
+  dt_gui_box_add(page, dt_ui_section_label_new(C_("section", "frame")));
+
+  w = dt_bauhaus_slider_from_params(sect, "tex_vignette");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("uneven, textured darkening toward the edges of the frame,\n"
+                                   "over the whole image whatever the area chosen above"));
+
+  w = dt_bauhaus_slider_from_params(sect, "tex_vignette_size");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("how much of the middle the texture vignette leaves alone"));
+
+  w = dt_bauhaus_slider_from_params(sect, "weave");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("a fine weave over the whole image, as a print on canvas has.\n"
+                                   "it only shows at 100% and in the export"));
+
+  w = dt_bauhaus_slider_from_params(sect, "weave_size");
+  dt_bauhaus_slider_set_format(w, "%");
+  dt_bauhaus_slider_set_digits(w, 2);
+  dt_bauhaus_slider_set_factor(w, 100.0f);
+  gtk_widget_set_tooltip_text(w, _("the spacing of the threads, relative to the short side of the image"));
 
   // gtk does not switch to a hidden page, and the pages are not shown yet
   const int active_page = CLAMP(dt_conf_get_int("plugins/darkroom/creativeeffects/gui_page"), 0, DT_CFX_TABS - 1);
