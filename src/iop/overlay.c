@@ -817,8 +817,8 @@ static float *_get_overlay_rgba_f(dt_iop_module_t *self,
       // source pixel k covers [k - 0.5, k + 0.5], so the source spans
       // [-0.5, fsw - 0.5]: a pixel centered on the first or last source
       // pixel is covered fully, not by half
-      const float covu = CLAMP(mu + 1.0f, 0.0f, 1.0f) - CLAMP(mu - (fsw - 1.0f), 0.0f, 1.0f);
-      const float covv = CLAMP(mv + 1.0f, 0.0f, 1.0f) - CLAMP(mv - (fsh - 1.0f), 0.0f, 1.0f);
+      const float covu = CLIP(mu + 1.0f) - CLIP(mu - (fsw - 1.0f));
+      const float covv = CLIP(mv + 1.0f) - CLIP(mv - (fsh - 1.0f));
       const float cov = covu * covv;
 
       if(cov <= 0.0f)
